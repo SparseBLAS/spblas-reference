@@ -23,7 +23,8 @@
 //   alpha == 0 means y = beta * z, A and x are not read; beta == 0 means
 //   y = alpha * A * x, z is not read; so their Infs and NaNs do not propagate.
 //
-//   Not yet supported: view::triangle / symmetric / hermitian of A.
+//   Structure views of A (triangle, diagonal, symmetric, hermitian): see
+//   spmv_structured_impl.hpp.
 //
 // The policy-first overloads are in policy_forwarding.hpp.
 //

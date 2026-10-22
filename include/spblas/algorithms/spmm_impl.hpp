@@ -24,8 +24,8 @@
 //   alpha == 0 means Y = beta * Z, A and X are not read; beta == 0 means
 //   Y = alpha * A * X, Z is not read; so their Infs and NaNs do not propagate.
 //
-//   Not yet supported: view::triangle / symmetric / hermitian of A, and a
-//   dense A with a sparse X.
+//   Structure views of A: see spmm_structured_impl.hpp. Not yet supported:
+//   a dense A with a sparse X.
 //
 // The policy-first overloads are in policy_forwarding.hpp.
 //

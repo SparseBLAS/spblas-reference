@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
+#include <utility>
 
 #include "util.hpp"
 #include <spblas/spblas.hpp>
@@ -85,19 +87,23 @@ struct triangular_test_matrix {
   }
 
   // r = T * x, with T the selected triangle of the matrix.
-  std::vector<T> apply(const std::vector<T>& x, spblas::view::uplo uplo,
-                       spblas::view::diag diag) const {
+  template <typename Uplo, typename Diag>
+  std::vector<T> apply(const std::vector<T>& x, Uplo, Diag) const {
+    constexpr bool lower = std::is_same_v<Uplo, spblas::view::uplo::lower_t>;
+    constexpr bool explicit_diagonal =
+        std::is_same_v<Diag, spblas::view::diag::explicit_diagonal_t>;
+    constexpr bool implicit_unit =
+        std::is_same_v<Diag, spblas::view::diag::implicit_unit_t>;
     std::vector<T> r(n, T(0));
     for (std::size_t i = 0; i < n; i++) {
       for (auto p = rowptr[i]; p < rowptr[i + 1]; p++) {
         std::size_t j = colind[p];
-        bool in_triangle = uplo == spblas::view::uplo::lower ? j < i : j > i;
-        if (in_triangle ||
-            (j == i && diag == spblas::view::diag::explicit_diagonal)) {
+        bool in_triangle = lower ? j < i : j > i;
+        if (in_triangle || (j == i && explicit_diagonal)) {
           r[i] += values[p] * x[j];
         }
       }
-      if (diag == spblas::view::diag::implicit_unit) {
+      if (implicit_unit) {
         r[i] += x[i];
       }
     }
@@ -114,8 +120,8 @@ void expect_close(const std::vector<T>& expected,
   }
 }
 
-template <bool Csc>
-void triangular_solve_test(spblas::view::uplo uplo, spblas::view::diag diag) {
+template <bool Csc, typename Uplo, typename Diag>
+void triangular_solve_test(Uplo uplo, Diag diag) {
   using T = double;
   using I = spblas::index_t;
 
@@ -193,7 +199,7 @@ TEST(TriangularSolve, DuplicateDiagonalEntries) {
   using T = double;
   using I = spblas::index_t;
 
-  for (auto uplo : {spblas::view::uplo::lower, spblas::view::uplo::upper}) {
+  auto check = [](auto uplo) {
     for (bool csc : {false, true}) {
       auto [m, n, nnz] = util::square_dims[1];
       triangular_test_matrix<T, I> a(n, nnz);
@@ -213,6 +219,24 @@ TEST(TriangularSolve, DuplicateDiagonalEntries) {
       }
       expect_close(b, a.apply(x, uplo, spblas::view::diag::explicit_diagonal));
     }
+  };
+  check(spblas::view::uplo::lower);
+  check(spblas::view::uplo::upper);
+
+  // Diagonal solve: x = inv(D) b with D the summed diagonal.
+  auto [m, n, nnz] = util::square_dims[1];
+  triangular_test_matrix<T, I> a(n, nnz);
+  std::vector<T> d(n);
+  for (std::size_t i = 0; i < n; i++) {
+    d[i] = a.values[a.rowptr[i + 1] - 1]; // the diagonal is last in each row
+  }
+  a.split_diagonal();
+  auto b = util::make_values<T>(n);
+  std::vector<T> x(n, T(0));
+  spblas::operation_state state;
+  spblas::triangular_solve(state, spblas::view::diagonal(a.csr()), b, x);
+  for (std::size_t i = 0; i < n; i++) {
+    EXPECT_NEAR(b[i] / d[i], x[i], 1e-12 * (1 + std::abs(b[i] / d[i])));
   }
 }
 
@@ -243,6 +267,13 @@ TEST(TriangularSolve, AlphaZeroDoesNotReadTOrB) {
     for (auto&& v : x) {
       EXPECT_EQ(v, T(0));
     }
+
+    std::vector<T> x_d(n, T(1));
+    spblas::triangular_solve(state, spblas::view::diagonal(a.csr()), T(0), b,
+                             x_d);
+    for (auto&& v : x_d) {
+      EXPECT_EQ(v, T(0));
+    }
   }
 }
 
@@ -267,17 +298,21 @@ TEST(TriangularSolve, DefaultAlphaMatrixOptPolicyInPlace) {
                           spblas::view::diag::explicit_diagonal));
 }
 
-TEST(TriangularSolve, ImplicitZeroThrows) {
+// An implied zero diagonal (a singular triangle) is rejected at compile time;
+// triangular_solve with it is a static_assert.
+TEST(TriangularSolve, ImplicitZeroRejected) {
   using T = double;
   using I = spblas::index_t;
+  using A = spblas::csr_wrapper<T, I>;
 
-  triangular_test_matrix<T, I> a(10, 20);
-  std::vector<T> b(10, T(1)), x(10);
-  spblas::operation_state state;
-
-  auto t = spblas::view::triangle(a.csr(), spblas::view::uplo::lower,
-                                  spblas::view::diag::implicit_zero);
-  EXPECT_THROW(spblas::triangular_solve(state, t, b, x), std::invalid_argument);
+  using Zero = decltype(spblas::view::triangle(
+      std::declval<A>(), spblas::view::uplo::lower,
+      spblas::view::diag::implicit_zero));
+  using Unit = decltype(spblas::view::triangle(
+      std::declval<A>(), spblas::view::uplo::lower,
+      spblas::view::diag::implicit_unit));
+  static_assert(!spblas::__detail::solvable_structure<Zero>);
+  static_assert(spblas::__detail::solvable_structure<Unit>);
 }
 
 TEST(TriangularSolve, DimensionMismatchThrows) {
