@@ -28,6 +28,12 @@ Views such as `view::transpose(a)`, `view::conjugate(a)` and
 `view::triangle(a, view::uplo::lower)` can be passed wherever a matrix is expected, and a
 `matrix_opt(a)` lets the library keep optimization data for a matrix across calls.
 
+The scaling factors follow the dense BLAS, as the SparseBLAS paper specifies: `alpha == 0`
+means `A` and `x` are not read, so their Infs and NaNs do not propagate, and `beta == 0`
+means `z` is not read. This holds only for the `alpha` and `beta` arguments: a `scaled(s, a)`
+view and `scale(state, s, a)` multiply every value by `s`, also for `s == 0`
+(`0 * NaN = NaN`).
+
 The reference backend implements this API, which follows the SparseBLAS
 position paper. The other backends still provide the earlier API
 (`csr_view`, `scaled()`, `operation_info_t`) and are being migrated.

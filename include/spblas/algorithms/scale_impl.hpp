@@ -39,6 +39,10 @@ void scale(Scalar alpha, V&& v) {
 //
 //   scale([policy,] state, alpha, A)    A := alpha * A, in place
 //
+//   Every stored value is multiplied by alpha, also for alpha == 0 (so a NaN
+//   stays NaN). Unlike the alpha / beta arguments of the products, alpha == 0
+//   does not mean "A is not read".
+//
 
 template <__detail::scalar Alpha, matrix M>
   requires(__detail::is_csr_wrapper_v<M> || __detail::is_csc_wrapper_v<M> ||

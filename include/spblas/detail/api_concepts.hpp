@@ -11,10 +11,17 @@ namespace spblas {
 
 namespace __detail {
 
+// Extension point for scaling-factor types beyond the arithmetic and
+// std::complex types (e.g. sycl::half, bfloat16): a backend specializes it
+// to std::true_type in its own headers for the types it supports.
+template <typename T>
+struct is_backend_scalar : std::false_type {};
+
 // A scaling-factor argument (`alpha`, `beta`).
 template <typename T>
 concept scalar =
-    std::is_arithmetic_v<std::remove_cvref_t<T>> || is_std_complex_v<T>;
+    std::is_arithmetic_v<std::remove_cvref_t<T>> || is_std_complex_v<T> ||
+    is_backend_scalar<std::remove_cvref_t<T>>::value;
 
 template <typename T>
 concept is_operation_state =

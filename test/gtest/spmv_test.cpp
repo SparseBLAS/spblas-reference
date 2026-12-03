@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <complex>
 #include <cstdint>
 #include <limits>
@@ -28,6 +29,22 @@ spmv_ref(const std::vector<T>& values, const std::vector<I>& rowptr,
 }
 
 } // namespace
+
+namespace {
+
+// A scaling-factor type that is neither arithmetic nor std::complex,
+// registered through the backend extension point.
+struct custom_scalar {
+  double v;
+  explicit operator double() const {
+    return v;
+  }
+};
+
+} // namespace
+
+template <>
+struct spblas::__detail::is_backend_scalar<custom_scalar> : std::true_type {};
 
 TEST(Multiply, SpMV_Csr) {
   using T = float;
@@ -134,6 +151,48 @@ TEST(Multiply, SpMV_AlphaZeroDoesNotReadAOrX) {
   spblas::multiply(state, T(0), a, x, y);
   for (auto&& v : y) {
     EXPECT_EQ(v, T(0));
+  }
+}
+
+// Only the alpha / beta arguments mean "not read" when zero: a scaled(0, A)
+// view multiplies every value, so NaNs in A propagate.
+TEST(Multiply, SpMV_ScaledViewZeroIsPlainMultiplication) {
+  using T = double;
+  using I = spblas::index_t;
+
+  auto [m, n, nnz] = util::dims[0];
+  auto [values, rowptr, colind, shape, _] =
+      spblas::generate_csr<T, I>(m, n, nnz);
+  std::fill(values.begin(), values.end(), std::numeric_limits<T>::quiet_NaN());
+  spblas::csr_wrapper<T, I> a(values, rowptr, colind, shape, nnz);
+  auto x = util::make_values<T>(n);
+  std::vector<T> y(m);
+
+  spblas::operation_state state;
+  spblas::multiply(state, T(1), spblas::scaled(T(0), a), x, y);
+  for (std::size_t i = 0; i < m; i++) {
+    EXPECT_EQ(std::isnan(y[i]), rowptr[i + 1] > rowptr[i]);
+  }
+}
+
+// A backend can add scaling-factor types through is_backend_scalar.
+TEST(Multiply, SpMV_BackendScalarType) {
+  using T = double;
+  using I = spblas::index_t;
+
+  auto [m, n, nnz] = util::dims[0];
+  auto [values, rowptr, colind, shape, _] =
+      spblas::generate_csr<T, I>(m, n, nnz);
+  spblas::csr_wrapper<T, I> a(values, rowptr, colind, shape, nnz);
+  auto x = util::make_values<T>(n);
+  auto z = util::make_values<T>(m);
+  std::vector<T> y(m);
+
+  spblas::operation_state state;
+  spblas::multiply(state, custom_scalar{2.0}, a, x, custom_scalar{0.5}, z, y);
+  auto y_ref = spmv_ref(values, rowptr, colind, m, x, T(2), T(0.5), z);
+  for (std::size_t i = 0; i < m; i++) {
+    EXPECT_EQ(y_ref[i], y[i]);
   }
 }
 
