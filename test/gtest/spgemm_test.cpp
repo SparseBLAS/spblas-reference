@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <complex>
 #include <cstdint>
 #include <limits>
@@ -289,6 +290,40 @@ TEST(SpGEMM, AlphaZeroKeepsSymbolicPattern) {
 
   EXPECT_EQ(c.nnz, ref.positions);
   for (auto&& v : c.values) {
+    EXPECT_EQ(v, T(0));
+  }
+}
+
+// alpha == 0: C's pattern is kept, its values are zero even if A holds NaNs
+// (SparseBLAS paper, as in the dense BLAS); 2-stage and 3-stage.
+TEST(SpGEMM, AlphaZeroDoesNotPropagateNaN) {
+  using T = double;
+  using I = spblas::index_t;
+
+  auto [m, k, nnz] = util::dims[2];
+  csr_matrix<T, I> a(m, k, nnz, 0);
+  csr_matrix<T, I> b(k, m, nnz, 1);
+  std::fill(a.values.begin(), a.values.end(),
+            std::numeric_limits<T>::quiet_NaN());
+
+  auto [c, c_dense] =
+      run_spgemm<T, I>(T(0), a.csr(), b.csr(), m, m, std::false_type{});
+  for (auto&& v : c.values) {
+    EXPECT_EQ(v, T(0));
+  }
+
+  spblas::operation_state state;
+  spblas::csr_wrapper<T, I> c3(m, m);
+  spblas::multiply_compute_symbolic(state, T(0), a.csr(), b.csr(), c3);
+  std::vector<I> rowptr(m + 1);
+  std::vector<I> colind(state.get_result_nnz());
+  std::vector<T> values;
+  c3.update(values, rowptr, colind);
+  spblas::multiply_fill_symbolic(state, T(0), a.csr(), b.csr(), c3);
+  values.assign(state.get_result_nnz(), T(-1));
+  c3.update(values, rowptr, colind);
+  spblas::multiply_numeric(state, T(0), a.csr(), b.csr(), c3);
+  for (auto&& v : values) {
     EXPECT_EQ(v, T(0));
   }
 }

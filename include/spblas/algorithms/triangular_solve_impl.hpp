@@ -65,7 +65,7 @@ void triangular_solve(A&& a, Triangle t, DiagonalStorage d, B&& b, X&& x) {
         if (k > i) {
           dot_product += a_v * __backend::lookup(x, k);
         } else if (i == k) {
-          diagonal_value = a_v;
+          diagonal_value += a_v;
         }
       }
       if constexpr (std::is_same_v<DiagonalStorage, explicit_diagonal_t>) {
@@ -83,7 +83,7 @@ void triangular_solve(A&& a, Triangle t, DiagonalStorage d, B&& b, X&& x) {
         if (k < i) {
           dot_product += a_v * __backend::lookup(x, k);
         } else if (i == k) {
-          diagonal_value = a_v;
+          diagonal_value += a_v;
         }
       }
       if constexpr (std::is_same_v<DiagonalStorage, explicit_diagonal_t>) {
@@ -118,6 +118,9 @@ void triangular_solve(operation_info_t& info, A&& a, Triangle t,
 //                    [alpha,] b, x)
 //     Solves T x = alpha * b for x, where T is the selected triangle of A.
 //     x may alias b. view::diag::implicit_zero is rejected (T is singular).
+//     Duplicate entries are summed, also on the diagonal.
+//     alpha == 0 gives x = 0 without reading T or b (as in the dense BLAS), so
+//     their Infs and NaNs do not propagate.
 //
 //   A: CSR (row-oriented substitution) or CSC (column-oriented), and a
 //   matrix_opt of either.
@@ -143,6 +146,13 @@ void check_triangular_solve_(T&& t, M&& a, B&& b, X&& x) {
   }
 }
 
+template <vector X>
+void assign_zero_(X&& x) {
+  for (tensor_index_t<X> i = 0; i < __backend::shape(x); i++) {
+    __backend::lookup(x, i) = 0;
+  }
+}
+
 } // namespace __detail
 
 template <typename T, __detail::scalar Alpha, vector B, vector X>
@@ -157,6 +167,10 @@ void triangular_solve(operation_state& state, T&& t, Alpha alpha, B&& b,
 
   using V = tensor_scalar_t<X>;
   const V alpha_v = static_cast<V>(alpha);
+  if (alpha_v == V(0)) {
+    __detail::assign_zero_(x);
+    return;
+  }
   const bool upper = t.uplo() == view::uplo::upper;
   const bool explicit_diagonal = t.diag() == view::diag::explicit_diagonal;
 
@@ -167,7 +181,7 @@ void triangular_solve(operation_state& state, T&& t, Alpha alpha, B&& b,
       if (upper ? k > i : k < i) {
         dot_product += a_v * __backend::lookup(x, k);
       } else if (k == i) {
-        diagonal_value = a_v;
+        diagonal_value += a_v;
       }
     }
     V rhs = alpha_v * __backend::lookup(b, i) - dot_product;
@@ -200,6 +214,10 @@ void triangular_solve(operation_state& state, T&& t, Alpha alpha, B&& b,
 
   using V = tensor_scalar_t<X>;
   const V alpha_v = static_cast<V>(alpha);
+  if (alpha_v == V(0)) {
+    __detail::assign_zero_(x);
+    return;
+  }
   const bool upper = t.uplo() == view::uplo::upper;
   const bool explicit_diagonal = t.diag() == view::diag::explicit_diagonal;
 
@@ -213,7 +231,7 @@ void triangular_solve(operation_state& state, T&& t, Alpha alpha, B&& b,
       tensor_scalar_t<__detail::triangle_matrix_t<T>> diagonal_value = 0;
       for (auto&& [i, a_v] : a_column) {
         if (i == j) {
-          diagonal_value = a_v;
+          diagonal_value += a_v;
         }
       }
       __backend::lookup(x, j) /= diagonal_value;

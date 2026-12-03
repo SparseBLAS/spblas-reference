@@ -45,6 +45,11 @@ auto tag_invoke(__backend::values_fn_, M&& m) {
 
 namespace {
 
+// row() / column() (and the rows / columns / for_each built on them) iterate
+// (index, value) pairs, so the values array must hold every stored entry. A
+// pattern-only wrapper (empty values) is valid only as the output of the
+// symbolic stages and as the argument of sort_matrix, which use the pointer
+// and index arrays directly.
 template <typename M>
   requires(__detail::is_csr_view_v<M>)
 auto row(M&& m, typename std::remove_cvref_t<M>::index_type row_index) {

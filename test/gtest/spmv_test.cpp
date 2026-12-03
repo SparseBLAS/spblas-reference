@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <complex>
 #include <cstdint>
 #include <limits>
@@ -105,6 +106,34 @@ TEST(Multiply, SpMV_BetaZeroDoesNotReadZ) {
 
   for (auto&& v : y) {
     EXPECT_FALSE(std::isnan(v));
+  }
+}
+
+// alpha == 0: y = beta * z, A and x are not read (SparseBLAS paper, as in the
+// dense BLAS), so their NaNs do not propagate.
+TEST(Multiply, SpMV_AlphaZeroDoesNotReadAOrX) {
+  using T = double;
+  using I = spblas::index_t;
+
+  auto [m, n, nnz] = util::dims[0];
+  auto [values, rowptr, colind, shape, _] =
+      spblas::generate_csr<T, I>(m, n, nnz);
+  std::fill(values.begin(), values.end(), std::numeric_limits<T>::quiet_NaN());
+  spblas::csr_wrapper<T, I> a(values, rowptr, colind, shape, nnz);
+
+  std::vector<T> x(n, std::numeric_limits<T>::quiet_NaN());
+  auto z = util::make_values<T>(m);
+  std::vector<T> y(m);
+
+  spblas::operation_state state;
+  spblas::multiply(state, T(0), a, x, T(2), z, y);
+  for (std::size_t i = 0; i < m; i++) {
+    EXPECT_EQ(y[i], T(2) * z[i]);
+  }
+
+  spblas::multiply(state, T(0), a, x, y);
+  for (auto&& v : y) {
+    EXPECT_EQ(v, T(0));
   }
 }
 

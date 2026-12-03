@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include "util.hpp"
 #include <spblas/spblas.hpp>
@@ -36,6 +38,31 @@ struct triangular_test_matrix {
   spblas::csr_wrapper<T, I> csr() {
     return spblas::csr_wrapper<T, I>(values, rowptr, colind, {I(n), I(n)},
                                      I(values.size()));
+  }
+
+  // Stores every diagonal entry as two duplicates, each half the value, one
+  // at the start and one at the end of the row. Call before csc().
+  void split_diagonal() {
+    std::vector<T> v;
+    std::vector<I> r{0}, c;
+    for (std::size_t i = 0; i < n; i++) {
+      T half = T(0);
+      for (auto p = rowptr[i]; p < rowptr[i + 1]; p++) {
+        if (colind[p] == I(i)) {
+          half = values[p] / T(2);
+        }
+      }
+      c.push_back(I(i));
+      v.push_back(half);
+      for (auto p = rowptr[i]; p < rowptr[i + 1]; p++) {
+        c.push_back(colind[p]);
+        v.push_back(colind[p] == I(i) ? half : values[p]);
+      }
+      r.push_back(I(c.size()));
+    }
+    values = std::move(v);
+    rowptr = std::move(r);
+    colind = std::move(c);
   }
 
   // The same matrix in CSC: the CSR arrays of its transpose.
@@ -159,6 +186,64 @@ TEST(TriangularSolve, UpperImplicitUnit) {
 TEST(TriangularSolve, CscUpperImplicitUnit) {
   triangular_solve_test<true>(spblas::view::uplo::upper,
                               spblas::view::diag::implicit_unit);
+}
+
+// Duplicate entries are summed, also on the diagonal.
+TEST(TriangularSolve, DuplicateDiagonalEntries) {
+  using T = double;
+  using I = spblas::index_t;
+
+  for (auto uplo : {spblas::view::uplo::lower, spblas::view::uplo::upper}) {
+    for (bool csc : {false, true}) {
+      auto [m, n, nnz] = util::square_dims[1];
+      triangular_test_matrix<T, I> a(n, nnz);
+      a.split_diagonal();
+      auto b = util::make_values<T>(n);
+      std::vector<T> x(n, T(0));
+
+      spblas::operation_state state;
+      if (csc) {
+        auto t = spblas::view::triangle(a.csc(), uplo);
+        spblas::triangular_solve_inspect(state, t, b, x);
+        spblas::triangular_solve(state, t, b, x);
+      } else {
+        auto t = spblas::view::triangle(a.csr(), uplo);
+        spblas::triangular_solve_inspect(state, t, b, x);
+        spblas::triangular_solve(state, t, b, x);
+      }
+      expect_close(b, a.apply(x, uplo, spblas::view::diag::explicit_diagonal));
+    }
+  }
+}
+
+// alpha == 0: x = 0, T and b are not read (as in the dense BLAS), so their
+// NaNs do not propagate.
+TEST(TriangularSolve, AlphaZeroDoesNotReadTOrB) {
+  using T = double;
+  using I = spblas::index_t;
+
+  for (bool csc : {false, true}) {
+    auto [m, n, nnz] = util::square_dims[1];
+    triangular_test_matrix<T, I> a(n, nnz);
+    std::fill(a.values.begin(), a.values.end(),
+              std::numeric_limits<T>::quiet_NaN());
+    std::vector<T> b(n, std::numeric_limits<T>::quiet_NaN());
+    std::vector<T> x(n, T(1));
+
+    spblas::operation_state state;
+    if (csc) {
+      spblas::triangular_solve(
+          state, spblas::view::triangle(a.csc(), spblas::view::uplo::lower),
+          T(0), b, x);
+    } else {
+      spblas::triangular_solve(
+          state, spblas::view::triangle(a.csr(), spblas::view::uplo::upper),
+          T(0), b, x);
+    }
+    for (auto&& v : x) {
+      EXPECT_EQ(v, T(0));
+    }
+  }
 }
 
 TEST(TriangularSolve, DefaultAlphaMatrixOptPolicyInPlace) {

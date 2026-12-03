@@ -55,21 +55,26 @@ auto to_dense(M&& m) {
   return d;
 }
 
-// Number of distinct (i, j) positions stored in a sparse matrix.
+// Number of distinct positions stored in a CSR / CSC matrix. Reads only the
+// pointer and index arrays, so it also works on a pattern-only matrix (empty
+// values array), which for_each and row()/column() must not be used on.
 template <typename M>
 std::size_t count_positions(M&& m) {
-  auto shape = spblas::__backend::shape(m);
-  std::size_t ncols = shape[1];
-  std::vector<bool> seen(shape[0] * ncols, false);
+  const auto pointers = spblas::__detail::outer_pointers(m);
+  const auto indices = spblas::__detail::inner_indices(m);
+  std::vector<bool> seen(spblas::__detail::inner_dimension(m), false);
   std::size_t count = 0;
-  spblas::__backend::for_each(m, [&](auto&& e) {
-    auto&& [idx, v] = e;
-    auto&& [i, j] = idx;
-    if (!seen[i * ncols + j]) {
-      seen[i * ncols + j] = true;
-      count++;
+  for (std::size_t o = 0; o + 1 < pointers.size(); o++) {
+    for (auto p = pointers[o]; p < pointers[o + 1]; p++) {
+      if (!seen[indices[p]]) {
+        seen[indices[p]] = true;
+        count++;
+      }
     }
-  });
+    for (auto p = pointers[o]; p < pointers[o + 1]; p++) {
+      seen[indices[p]] = false;
+    }
+  }
   return count;
 }
 

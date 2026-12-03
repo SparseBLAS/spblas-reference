@@ -61,9 +61,11 @@ namespace spblas {
 
 namespace __detail {
 
-// C's stored values *= alpha, skipped for alpha == 1. The stored entries are
-// those C's pointer array covers (C.size() may not have been updated, e.g.
-// for an output constructed with nnz = 0).
+// C's stored values *= alpha, skipped for alpha == 1. For alpha == 0 the
+// values are set to zero, so that Infs and NaNs in A and B do not propagate
+// (as in the dense BLAS). The stored entries are those C's pointer array
+// covers (C.size() may not have been updated, e.g. for an output constructed
+// with nnz = 0).
 template <typename Alpha, compressed_output C>
 void scale_values_(Alpha alpha, C&& c) {
   using V = tensor_scalar_t<C>;
@@ -74,7 +76,7 @@ void scale_values_(Alpha alpha, C&& c) {
     const std::size_t n =
         std::min<std::size_t>(values.size(), pointers[outer_dimension(c)]);
     for (std::size_t i = 0; i < n; i++) {
-      values[i] *= alpha_v;
+      values[i] = alpha_v == V(0) ? V(0) : values[i] * alpha_v;
     }
   }
 }

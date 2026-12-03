@@ -19,6 +19,10 @@
 //            entries) serves all of them.
 //   x, y, z  dense vectors. z may alias y; if beta == 0, z is not read.
 //
+//   As in the dense BLAS (SparseBLAS paper, floating-point exceptions):
+//   alpha == 0 means y = beta * z, A and x are not read; beta == 0 means
+//   y = alpha * A * x, z is not read; so their Infs and NaNs do not propagate.
+//
 //   Not yet supported: view::triangle / symmetric / hermitian of A.
 //
 // The policy-first overloads are in policy_forwarding.hpp.
@@ -61,6 +65,9 @@ void multiply(operation_state& state, Alpha alpha, A&& a, X&& x, Beta beta,
   const V alpha_v = static_cast<V>(alpha);
 
   __detail::assign_scaled_(beta, z, y);
+  if (alpha_v == V(0)) {
+    return;
+  }
 
   __backend::for_each(a, [&](auto&& e) {
     auto&& [idx, a_v] = e;

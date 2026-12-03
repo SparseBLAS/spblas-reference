@@ -97,7 +97,7 @@ public:
     return __backend::shape(base());
   }
 
-  index_type size() const noexcept {
+  offset_type size() const noexcept {
     return __backend::size(base());
   }
 

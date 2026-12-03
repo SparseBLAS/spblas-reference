@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <complex>
 #include <cstdint>
+#include <limits>
 
 #include "util.hpp"
 #include <spblas/spblas.hpp>
@@ -93,6 +95,33 @@ TEST(Multiply, SpMM_BetaZ) {
         EXPECT_EQ_(y_ref[i], z_values[i]);
       }
     }
+  }
+}
+
+// alpha == 0: Y = beta * Z, A and X are not read (SparseBLAS paper, as in the
+// dense BLAS), so their NaNs do not propagate.
+TEST(Multiply, SpMM_AlphaZeroDoesNotReadAOrX) {
+  using T = double;
+  using I = spblas::index_t;
+
+  auto [m, k, nnz] = util::dims[0];
+  std::size_t n = 4;
+  auto [values, rowptr, colind, shape, _] =
+      spblas::generate_csr<T, I>(m, k, nnz);
+  std::fill(values.begin(), values.end(), std::numeric_limits<T>::quiet_NaN());
+  spblas::csr_wrapper<T, I> a(values, rowptr, colind, shape, nnz);
+
+  std::vector<T> x_values(k * n, std::numeric_limits<T>::quiet_NaN());
+  auto z_values = util::make_values<T>(m * n, 2);
+  std::vector<T> y_values(m * n);
+  spblas::mdspan_row_major<T, I> x(x_values.data(), k, n);
+  spblas::mdspan_row_major<T, I> z(z_values.data(), m, n);
+  spblas::mdspan_row_major<T, I> y(y_values.data(), m, n);
+
+  spblas::operation_state state;
+  spblas::multiply(state, T(0), a, x, T(2), z, y);
+  for (std::size_t i = 0; i < y_values.size(); i++) {
+    EXPECT_EQ(y_values[i], T(2) * z_values[i]);
   }
 }
 
