@@ -25,7 +25,8 @@ std::size_t exported_nnz(const exported_csr<T, I>& e) {
 }
 
 // Copies an exported matrix into a CSR / CSC wrapper's arrays: the pattern,
-// and the values times alpha if `with_values`.
+// and the values times alpha if `with_values`. For alpha == 0 the values are
+// zero, so Infs and NaNs in the inputs do not propagate (detail/scaling.hpp).
 template <typename T, typename I, __detail::compressed_output W>
 void copy_exported(const exported_csr<T, I>& e, W&& w, bool with_values,
                    T alpha, const char* operation) {
@@ -50,7 +51,7 @@ void copy_exported(const exported_csr<T, I>& e, W&& w, bool with_values,
     for (I p = e.rows_start[i] - base; p < e.rows_end[i] - base; p++) {
       indices[pos] = e.col_indx[p] - base;
       if (with_values) {
-        values[pos] = alpha * e.values[p];
+        values[pos] = alpha == T(0) ? T(0) : alpha * e.values[p];
       }
       pos++;
     }
@@ -99,7 +100,7 @@ void copy_exported_values(const exported_csr<T, I>& e, W&& w, T alpha,
   std::size_t pos = 0;
   for (I i = 0; i < e.rows; i++) {
     for (I p = e.rows_start[i] - base; p < e.rows_end[i] - base; p++) {
-      values[pos++] = alpha * e.values[p];
+      values[pos++] = alpha == T(0) ? T(0) : alpha * e.values[p];
     }
   }
 }

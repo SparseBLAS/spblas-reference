@@ -11,6 +11,7 @@
 #include <spblas/detail/view_analysis.hpp>
 
 #include "detail/operand.hpp"
+#include "detail/scaling.hpp"
 #include "detail/structure.hpp"
 #include "mkl_wrappers.hpp"
 #include "spmv_impl.hpp"
@@ -60,6 +61,10 @@ void triangular_solve(operation_state& state, Tv&& t, Alpha alpha, B&& b,
   }
 
   using T = tensor_scalar_t<X>;
+  if (static_cast<T>(alpha) == T(0)) {
+    __mkl_iespblas::assign_zero(x); // T, b not read
+    return;
+  }
   auto [operand, descr] = __mkl_iespblas::structured_operand(t);
   __mkl_iespblas::acquired_handle h(operand, state.get_allocator().host());
 

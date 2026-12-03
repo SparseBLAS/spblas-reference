@@ -12,6 +12,7 @@
 #include <spblas/detail/view_analysis.hpp>
 
 #include "detail/operand.hpp"
+#include "detail/scaling.hpp"
 #include "detail/structure.hpp"
 #include "mkl_wrappers.hpp"
 #include "spmv_impl.hpp"
@@ -69,6 +70,10 @@ void multiply(operation_state& state, Alpha alpha, A&& a, X&& x, Beta beta,
 
   using T = __mkl_iespblas::structure_scalar_t<A>;
   const T beta_v = static_cast<T>(beta);
+  if (static_cast<T>(alpha) == T(0)) {
+    __mkl_iespblas::assign_scaled(beta_v, z, y); // A, x not read
+    return;
+  }
 
   auto [operand, descr] = __mkl_iespblas::structured_operand(a);
   __mkl_iespblas::acquired_handle h(operand, state.get_allocator().host());
