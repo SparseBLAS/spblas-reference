@@ -196,6 +196,10 @@ TEST(TriangularSolve, CscUpperImplicitUnit) {
 
 // Duplicate entries are summed, also on the diagonal.
 TEST(TriangularSolve, DuplicateDiagonalEntries) {
+#ifdef SPBLAS_ENABLE_ONEMKL_IESPBLAS
+  GTEST_SKIP() << "oneMKL's triangular solve does not sum duplicate diagonal "
+                  "entries (issue #88)";
+#endif
   using T = double;
   using I = spblas::index_t;
 

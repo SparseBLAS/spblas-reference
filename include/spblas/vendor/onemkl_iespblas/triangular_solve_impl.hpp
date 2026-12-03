@@ -33,6 +33,12 @@
 //   b     contiguous vector or a view of one (copied first); x contiguous.
 //         x may alias b (b is then copied).
 //
+//   Current limitation: mkl_sparse_?_trsv does not sum duplicate diagonal
+//   entries (it uses one of them), so each diagonal entry must be stored at
+//   most once; the reference backend sums them. Merging duplicates here would
+//   cost a scan and a copy per matrix; see
+//   https://github.com/SparseBLAS/spblas-reference/issues/88.
+//
 
 namespace spblas {
 

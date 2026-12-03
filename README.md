@@ -152,6 +152,10 @@ matrices with 64-bit indices are supported through oneMKL's `_64` routines, whic
 threading layer is chosen to match the compiler (`intel_thread` for `icpx`, `gnu_thread` for
 GCC) unless `MKL_THREADING` is set.
 
+Current limitation: oneMKL's triangular solve does not sum duplicate diagonal entries, so with
+this backend `triangular_solve` needs a matrix whose diagonal entries are stored at most once
+(see https://github.com/SparseBLAS/spblas-reference/issues/88).
+
 ```bash
 # Import oneAPI toolkit into Bash environment.
 brock@slothius:~/src/spblas-reference$ source /opt/intel/oneapi/setvars.sh
