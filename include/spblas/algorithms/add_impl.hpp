@@ -87,6 +87,11 @@ void add_compute(operation_info_t& info, A&& a, B&& b, C&& c) {
 //   detail/spadd.hpp. The reference implementation runs the full kernel in
 //   each 3-stage fill stage (into temporaries from the state's allocator).
 //
+//   As for SpGEMM, add_numeric requires C's pattern to be the one
+//   add_fill_symbolic wrote, with its index arrays unchanged; accepting a
+//   re-sorted or superset pattern and throwing when C lacks a result entry
+//   are debugging aids of the reference implementation only.
+//
 // Note the stage names differ from the legacy API above, where add_inspect
 // counts and add_compute fills.
 //

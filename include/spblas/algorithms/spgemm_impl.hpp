@@ -32,7 +32,16 @@
 //     Fills C's pattern only; C's values are not touched.
 //   multiply_numeric([policy,] state, alpha, A, B, C)
 //     Fills C's values into its existing pattern. May be called again after
-//     the values (not the patterns) of A or B change.
+//     the values (not the patterns) of A or B change. C's pattern must be
+//     the one multiply_fill_symbolic wrote, with its index arrays unchanged,
+//     so that a backend may rely on it (e.g. on positions computed in the
+//     symbolic stages) and need not check it.
+//
+//   The reference implementation also accepts a C pattern that differs
+//   (re-sorted, or a superset whose extra entries become zero) and throws
+//   std::invalid_argument if C lacks an entry of the result. Both are
+//   debugging aids of the reference implementation, not part of the
+//   interface.
 //
 //   The reference implementation runs the full kernel in each fill stage
 //   (into temporaries from the state's allocator), trading speed for

@@ -59,7 +59,9 @@ once the library has computed its size, so users fully control data layout and a
 
 A three-stage variant, `multiply_compute_symbolic` / `multiply_fill_symbolic` /
 `multiply_numeric`, separates the sparsity pattern from the values so that the pattern can be
-reused while the values of `a` and `b` change.
+reused while the values of `a` and `b` change. `multiply_numeric` requires `c`'s pattern to be the
+one `multiply_fill_symbolic` wrote, with its index arrays unchanged, so a backend may reuse
+information computed in the symbolic stages without checking the pattern again.
 
 ## Building
 The project has a CMake build that should work out-of-the-box on most systems.

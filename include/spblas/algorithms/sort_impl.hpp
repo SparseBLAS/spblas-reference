@@ -149,10 +149,13 @@ template <matrix A>
   requires(__detail::sortable_matrix<A>)
 void sort_matrix(operation_state& state, A&& a) {
   log_trace("");
-  __detail::sort_slices(state, __detail::sortable_base(a));
+  // Drop the optimization data before changing the storage order, so that
+  // a sort that throws part way through (e.g. on allocation failure) cannot
+  // leave optimization data that describes the previous order.
   if constexpr (__detail::is_matrix_opt_v<A>) {
     a.state_->invalidate();
   }
+  __detail::sort_slices(state, __detail::sortable_base(a));
 }
 
 // Optional leading execution policy. The reference implementation runs

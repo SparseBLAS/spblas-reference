@@ -83,9 +83,11 @@ void fill_pattern_only(operation_state& state, C&& c, const char* operation,
 }
 
 // _numeric: run `fill(t)` into temporary arrays for a result with `nnz`
-// entries, then scatter the values into C's existing pattern. C's pattern
-// may contain entries the result lacks (they become zero), but not the
-// reverse.
+// entries, then scatter the values into C's existing pattern. The interface
+// requires C's pattern to be the one _fill_symbolic wrote; as a debugging
+// aid, the reference implementation also accepts a re-sorted pattern or one
+// with entries the result lacks (they become zero), and throws if C lacks an
+// entry of the result.
 template <compressed_output C, typename Fill>
 void fill_values_only(operation_state& state, C&& c, std::size_t nnz,
                       const char* operation, Fill&& fill) {
