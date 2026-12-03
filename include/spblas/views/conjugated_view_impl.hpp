@@ -83,7 +83,7 @@ conjugated_view(R&& r) -> conjugated_view<__ranges::views::all_t<R>>;
 
 // Conjugated view for matrices
 template <matrix M>
-  requires(view<M>)
+  requires(__detail::view<M>)
 class conjugated_view<M> : public view_base {
 public:
   using scalar_type = decltype(std::conj(std::declval<tensor_scalar_t<M>>()));
@@ -97,7 +97,7 @@ public:
     return __backend::shape(base());
   }
 
-  index_type size() const noexcept {
+  offset_type size() const noexcept {
     return __backend::size(base());
   }
 
@@ -193,7 +193,7 @@ private:
 };
 
 template <matrix M>
-  requires(view<M>)
+  requires(__detail::view<M>)
 conjugated_view(M m) -> conjugated_view<M>;
 
 } // namespace spblas

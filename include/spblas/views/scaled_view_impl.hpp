@@ -13,6 +13,12 @@ namespace spblas {
 // Here, I write `S` instead of `ScalingFactor`.
 
 // Scale a tensor of type `T` by a scaling factor of type `S`.
+//
+// A scaled view applies its factor lazily, inside the operation it is passed
+// to, so a backend may fold the factor into the operation's alpha. Whether a
+// zero factor then means "not read" (as for alpha == 0) or 0 * value (so a NaN
+// stays NaN) is not specified; the explicit alpha / beta arguments are the
+// preferred way to scale an operation.
 template <typename S, typename T>
 class scaled_view;
 
@@ -95,7 +101,7 @@ scaled_view(S alpha, R&& r) -> scaled_view<S, __ranges::views::all_t<R>>;
 
 // Scaled view for matrices
 template <typename S, matrix M>
-  requires(view<M>)
+  requires(__detail::view<M>)
 class scaled_view<S, M> : public view_base {
 public:
   using scalar_type =
@@ -110,7 +116,7 @@ public:
     return __backend::shape(base());
   }
 
-  index_type size() const noexcept {
+  offset_type size() const noexcept {
     return __backend::size(base());
   }
 
@@ -219,7 +225,7 @@ private:
 };
 
 template <typename S, matrix M>
-  requires(view<M>)
+  requires(__detail::view<M>)
 scaled_view(S s, M m) -> scaled_view<S, M>;
 
 } // namespace spblas
