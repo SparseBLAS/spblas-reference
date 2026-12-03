@@ -30,9 +30,11 @@ Views such as `view::transpose(a)`, `view::conjugate(a)` and
 
 The scaling factors follow the dense BLAS, as the SparseBLAS paper specifies: `alpha == 0`
 means `A` and `x` are not read, so their Infs and NaNs do not propagate, and `beta == 0`
-means `z` is not read. This holds only for the `alpha` and `beta` arguments: a `scaled(s, a)`
-view and `scale(state, s, a)` multiply every value by `s`, also for `s == 0`
-(`0 * NaN = NaN`).
+means `z` is not read. This holds for the `alpha` and `beta` arguments.
+`scale(state, s, a)` is an operation of its own and multiplies every value of `a` by `s`, also
+for `s == 0` (`0 * NaN = NaN`). A `scaled(s, a)` view is applied lazily inside an operation,
+where a backend may fold `s` into `alpha`, so its behavior for `s == 0` is not specified; prefer
+the explicit `alpha` and `beta` arguments.
 
 The reference backend implements this API, which follows the SparseBLAS
 position paper. The other backends still provide the earlier API

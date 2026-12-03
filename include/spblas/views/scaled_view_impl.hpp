@@ -14,11 +14,11 @@ namespace spblas {
 
 // Scale a tensor of type `T` by a scaling factor of type `S`.
 //
-// A scaled view multiplies every value it yields by the factor, also when the
-// factor is zero (0 * NaN = NaN). This differs from the alpha / beta arguments
-// of the operations, where zero means the operand is not read (as in the
-// dense BLAS): multiply(state, 0, a, x, y) gives y = 0 even if `a` holds NaNs,
-// multiply(state, 1, scaled(0, a), x, y) does not.
+// A scaled view applies its factor lazily, inside the operation it is passed
+// to, so a backend may fold the factor into the operation's alpha. Whether a
+// zero factor then means "not read" (as for alpha == 0) or 0 * value (so a NaN
+// stays NaN) is not specified; the explicit alpha / beta arguments are the
+// preferred way to scale an operation.
 template <typename S, typename T>
 class scaled_view;
 

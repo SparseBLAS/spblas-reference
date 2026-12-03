@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <complex>
+#include <limits>
 
 #include "util.hpp"
 #include <spblas/spblas.hpp>
@@ -50,4 +52,22 @@ TEST(Scale, Complex) {
   for (std::size_t i = 0; i < values.size(); i++) {
     EXPECT_EQ(values[i], T(0, 1) * original[i]);
   }
+}
+
+// scale() multiplies every stored value, also by zero: a NaN stays NaN
+// (unlike alpha == 0 in the products, which does not read the operand).
+TEST(Scale, ZeroKeepsNaN) {
+  using T = double;
+  using I = spblas::index_t;
+
+  std::vector<T> values{T(1), std::numeric_limits<T>::quiet_NaN(), T(3)};
+  std::vector<I> rowptr{0, 2, 3};
+  std::vector<I> colind{0, 1, 1};
+  spblas::csr_wrapper<T, I> a(values, rowptr, colind, {2, 2}, 3);
+
+  spblas::operation_state state;
+  spblas::scale(state, T(0), a);
+  EXPECT_EQ(values[0], T(0));
+  EXPECT_TRUE(std::isnan(values[1]));
+  EXPECT_EQ(values[2], T(0));
 }

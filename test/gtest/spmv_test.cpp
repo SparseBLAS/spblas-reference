@@ -154,27 +154,6 @@ TEST(Multiply, SpMV_AlphaZeroDoesNotReadAOrX) {
   }
 }
 
-// Only the alpha / beta arguments mean "not read" when zero: a scaled(0, A)
-// view multiplies every value, so NaNs in A propagate.
-TEST(Multiply, SpMV_ScaledViewZeroIsPlainMultiplication) {
-  using T = double;
-  using I = spblas::index_t;
-
-  auto [m, n, nnz] = util::dims[0];
-  auto [values, rowptr, colind, shape, _] =
-      spblas::generate_csr<T, I>(m, n, nnz);
-  std::fill(values.begin(), values.end(), std::numeric_limits<T>::quiet_NaN());
-  spblas::csr_wrapper<T, I> a(values, rowptr, colind, shape, nnz);
-  auto x = util::make_values<T>(n);
-  std::vector<T> y(m);
-
-  spblas::operation_state state;
-  spblas::multiply(state, T(1), spblas::scaled(T(0), a), x, y);
-  for (std::size_t i = 0; i < m; i++) {
-    EXPECT_EQ(std::isnan(y[i]), rowptr[i + 1] > rowptr[i]);
-  }
-}
-
 // A backend can add scaling-factor types through is_backend_scalar.
 TEST(Multiply, SpMV_BackendScalarType) {
   using T = double;
